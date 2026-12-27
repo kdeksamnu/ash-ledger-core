@@ -5,3 +5,18 @@ __pycache__/
 *.db-wal
 *.db-shm
 .DS_Store
+
+# --- Repo Hygiene Sweep ---
+.DS_Store
+**/.DS_Store
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.backup
+*.swp
+*~
+.env
+.env.*
+!.env.example
