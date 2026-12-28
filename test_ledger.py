@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from ledger import DissipativeLedger
+from ash_ledger_core import DissipativeLedger
 
 
 @pytest.fixture
