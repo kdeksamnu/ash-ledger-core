@@ -3,7 +3,11 @@ import hashlib
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 
-GENESIS_HASH = "0" * 64
+from ash_ledger_core.sqlite_lex_i import (
+    GENESIS_HASH,
+    install_lex_i_triggers,
+    open_wal_connection,
+)
 
 
 class DissipativeLedger:
@@ -37,10 +41,7 @@ class DissipativeLedger:
         self._init_db()
 
     def _get_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None)
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=FULL;")
-        conn.execute("PRAGMA busy_timeout=10000;")
+        conn = open_wal_connection(self.db_path, timeout=10.0, busy_timeout_ms=10000)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -88,23 +89,11 @@ class DissipativeLedger:
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_idempotency_key "
                 "ON ledger_entries(idempotency_key) WHERE idempotency_key IS NOT NULL"
             )
-            conn.execute(
-                """
-                CREATE TRIGGER IF NOT EXISTS ledger_no_update
-                BEFORE UPDATE ON ledger_entries
-                BEGIN
-                    SELECT RAISE(ABORT, 'LEX_I_VIOLATION: ledger_entries is append-only');
-                END
-                """
-            )
-            conn.execute(
-                """
-                CREATE TRIGGER IF NOT EXISTS ledger_no_delete
-                BEFORE DELETE ON ledger_entries
-                BEGIN
-                    SELECT RAISE(ABORT, 'LEX_I_VIOLATION: ledger_entries is append-only');
-                END
-                """
+            install_lex_i_triggers(
+                conn,
+                "ledger_entries",
+                update_trigger_name="ledger_no_update",
+                delete_trigger_name="ledger_no_delete",
             )
             conn.execute("COMMIT")
         except Exception:

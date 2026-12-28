@@ -127,3 +127,18 @@ def test_restart_persistence(tmp_path):
     entry = reopened.append("after restart")
     assert entry["parent_hash"] == head
     assert reopened.verify_chain(expected_head_hash=entry["entry_hash"]) is True
+
+
+def test_wal_helper_and_custom_table_triggers(tmp_path):
+    from ash_ledger_core import install_lex_i_triggers, open_wal_connection
+
+    conn = open_wal_connection(str(tmp_path / "custom.db"), foreign_keys=True)
+    conn.execute("CREATE TABLE events (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
+    install_lex_i_triggers(conn, "events")
+    conn.execute("INSERT INTO events (body) VALUES ('ok')")
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+    with pytest.raises(sqlite3.IntegrityError, match="LEX_I_VIOLATION"):
+        conn.execute("UPDATE events SET body = 'bad' WHERE id = 1")
+    with pytest.raises(sqlite3.IntegrityError, match="LEX_I_VIOLATION"):
+        conn.execute("DELETE FROM events WHERE id = 1")
+    conn.close()
